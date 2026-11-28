@@ -1,10 +1,10 @@
 {
   "geode": "4.0.0",
   "gd": { "win": "2.2074" },
-  "id": "yourname.percent-click",
+  "id": "ega.percent-click",
   "name": "Percent Click",
   "version": "v1.0.0",
-  "developer": "yourname",
+  "developer": "ega",
   "description": "Clicks at chosen level percentages",
   "settings": {
     "percents": {
