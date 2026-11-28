@@ -74,9 +74,14 @@ namespace {
         g_presses++;
     }
 
+    // odd number of presses = the mod has muted us
+    bool isMutedByMod() {
+        return g_presses % 2 != 0;
+    }
+
     // if the key was pressed an odd number of times, press once more to undo it
     void restoreBind() {
-        if (g_presses % 2 != 0) pressCombo();
+        if (isMutedByMod()) pressCombo();
         g_presses = 0;
         g_pausePressed = false;
     }
@@ -131,7 +136,11 @@ class $modify(AutoMutePL, PlayLayer) {
 class $modify(AutoMutePause, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
-        if (PlayLayer::get() && Mod::get()->getSettingValue<bool>("on-pause")) {
+
+        // unmute on pause only if the mod is the one that muted us
+        if (PlayLayer::get()
+            && Mod::get()->getSettingValue<bool>("on-pause")
+            && isMutedByMod()) {
             pressBind();
             g_pausePressed = true;
         }
@@ -139,6 +148,8 @@ class $modify(AutoMutePause, PauseLayer) {
 
     void onResume(CCObject* sender) {
         PauseLayer::onResume(sender);
+
+        // mute again only if the pause unmuted us
         if (g_pausePressed && Mod::get()->getSettingValue<bool>("on-resume")) {
             pressBind();
         }
