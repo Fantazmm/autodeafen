@@ -5,6 +5,9 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(PercentClick VERSION 1.0.0)
 
+# workaround for new Clang breaking fmt
+add_compile_definitions(FMT_USE_CONSTEVAL=0)
+
 file(GLOB SOURCES src/*.cpp)
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
