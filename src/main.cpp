@@ -1,56 +1,108 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <sstream>
 #include <algorithm>
+#include <cctype>
+#include <vector>
+
+#ifdef GEODE_IS_WINDOWS
+#include <windows.h>
+#endif
 
 using namespace geode::prelude;
 
-class $modify(ClickPL, PlayLayer) {
+namespace {
+#ifdef GEODE_IS_WINDOWS
+    WORD parseKey(std::string s) {
+        s.erase(std::remove_if(s.begin(), s.end(),
+            [](unsigned char c) { return std::isspace(c); }), s.end());
+        std::transform(s.begin(), s.end(), s.begin(),
+            [](unsigned char c) { return std::toupper(c); });
+
+        if (s.size() == 1) {
+            char c = s[0];
+            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+                return static_cast<WORD>(c);
+            }
+        }
+        if (s.size() >= 2 && s[0] == 'F') {
+            try {
+                int n = std::stoi(s.substr(1));
+                if (n >= 1 && n <= 24) return static_cast<WORD>(VK_F1 + (n - 1));
+            } catch (...) {}
+        }
+        return 0;
+    }
+
+    void sendKey(WORD vk, bool down) {
+        INPUT in{};
+        in.type = INPUT_KEYBOARD;
+        in.ki.wVk = vk;
+        in.ki.wScan = static_cast<WORD>(MapVirtualKey(vk, MAPVK_VK_TO_VSC));
+        in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+        SendInput(1, &in, sizeof(INPUT));
+    }
+
+    void pressCombo() {
+        auto key = parseKey(Mod::get()->getSettingValue<std::string>("key"));
+        if (key == 0) {
+            log::warn("Auto Mute: unknown key in settings");
+            return;
+        }
+
+        std::vector<WORD> mods;
+        if (Mod::get()->getSettingValue<bool>("ctrl"))  mods.push_back(VK_CONTROL);
+        if (Mod::get()->getSettingValue<bool>("shift")) mods.push_back(VK_SHIFT);
+        if (Mod::get()->getSettingValue<bool>("alt"))   mods.push_back(VK_MENU);
+
+        for (auto m : mods) sendKey(m, true);
+        sendKey(key, true);
+        sendKey(key, false);
+        for (auto it = mods.rbegin(); it != mods.rend(); ++it) sendKey(*it, false);
+    }
+#else
+    void pressCombo() {}
+#endif
+}
+
+class $modify(AutoMutePL, PlayLayer) {
     struct Fields {
-        std::vector<float> points;
-        size_t next = 0;
-        int releaseIn = 0;
+        bool muted = false;
+        bool triggered = false;
     };
 
-    void loadPoints() {
-        auto& f = m_fields;
-        f->points.clear();
-        f->next = 0;
-        f->releaseIn = 0;
-
-        auto str = Mod::get()->getSettingValue<std::string>("percents");
-        std::stringstream ss(str);
-        std::string tok;
-        while (std::getline(ss, tok, ',')) {
-            try { f->points.push_back(std::stof(tok)); } catch (...) {}
+    void unmuteIfNeeded() {
+        if (m_fields->muted) {
+            pressCombo();
+            m_fields->muted = false;
         }
-        std::sort(f->points.begin(), f->points.end());
-
-        // skip points already behind us (e.g. starting from practice checkpoint)
-        float cur = this->getCurrentPercent();
-        while (f->next < f->points.size() && f->points[f->next] <= cur) f->next++;
     }
 
     void resetLevel() {
         PlayLayer::resetLevel();
-        this->loadPoints();
+        this->unmuteIfNeeded();
+        m_fields->triggered = false;
     }
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
-        auto& f = m_fields;
 
-        // release the button
-        if (f->releaseIn > 0 && --f->releaseIn == 0) {
-            this->handleButton(false, 1, true);
-        }
+        if (m_fields->triggered) return;
 
-        // press at the chosen percent
-        float cur = this->getCurrentPercent();
-        while (f->next < f->points.size() && cur >= f->points[f->next]) {
-            this->handleButton(true, 1, true);
-            f->releaseIn = Mod::get()->getSettingValue<int64_t>("hold-frames");
-            f->next++;
+        double target = Mod::get()->getSettingValue<double>("percent");
+        if (this->getCurrentPercent() >= target) {
+            pressCombo();
+            m_fields->muted = true;
+            m_fields->triggered = true;
         }
+    }
+
+    void levelComplete() {
+        PlayLayer::levelComplete();
+        this->unmuteIfNeeded();
+    }
+
+    void onQuit() {
+        this->unmuteIfNeeded();
+        PlayLayer::onQuit();
     }
 };
