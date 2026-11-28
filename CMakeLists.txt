@@ -5,6 +5,9 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(PercentClick VERSION 1.0.0)
 
+# skip the STL/Clang version check on the build server
+add_compile_definitions(_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH)
+
 file(GLOB SOURCES src/*.cpp)
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
