@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/PauseLayer.hpp>
 #include <algorithm>
 #include <cctype>
 #include <vector>
@@ -62,47 +63,85 @@ namespace {
 #else
     void pressCombo() {}
 #endif
+
+    // how many times the key was pressed during the current attempt
+    int g_presses = 0;
+    // true if the pause menu press has not been undone yet
+    bool g_pausePressed = false;
+
+    void pressBind() {
+        pressCombo();
+        g_presses++;
+    }
+
+    // if the key was pressed an odd number of times, press once more to undo it
+    void restoreBind() {
+        if (g_presses % 2 != 0) pressCombo();
+        g_presses = 0;
+        g_pausePressed = false;
+    }
 }
 
 class $modify(AutoMutePL, PlayLayer) {
     struct Fields {
-        bool muted = false;
-        bool triggered = false;
+        bool first = false;
+        bool second = false;
     };
-
-    void unmuteIfNeeded() {
-        if (m_fields->muted) {
-            pressCombo();
-            m_fields->muted = false;
-        }
-    }
 
     void resetLevel() {
         PlayLayer::resetLevel();
-        this->unmuteIfNeeded();
-        m_fields->triggered = false;
+        restoreBind();
+
+        // skip points that are already behind us (practice checkpoints)
+        double cur = this->getCurrentPercent();
+        double p1 = Mod::get()->getSettingValue<double>("percent");
+        double p2 = Mod::get()->getSettingValue<double>("percent2");
+        m_fields->first = (p1 <= 0.0) || (cur >= p1);
+        m_fields->second = (p2 <= 0.0) || (cur >= p2);
     }
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
 
-        if (m_fields->triggered) return;
+        double cur = this->getCurrentPercent();
+        double p1 = Mod::get()->getSettingValue<double>("percent");
+        double p2 = Mod::get()->getSettingValue<double>("percent2");
 
-        double target = Mod::get()->getSettingValue<double>("percent");
-        if (this->getCurrentPercent() >= target) {
-            pressCombo();
-            m_fields->muted = true;
-            m_fields->triggered = true;
+        if (!m_fields->first && p1 > 0.0 && cur >= p1) {
+            m_fields->first = true;
+            pressBind();
+        }
+        if (!m_fields->second && p2 > 0.0 && cur >= p2) {
+            m_fields->second = true;
+            pressBind();
         }
     }
 
     void levelComplete() {
         PlayLayer::levelComplete();
-        this->unmuteIfNeeded();
+        restoreBind();
     }
 
     void onQuit() {
-        this->unmuteIfNeeded();
+        restoreBind();
         PlayLayer::onQuit();
+    }
+};
+
+class $modify(AutoMutePause, PauseLayer) {
+    void customSetup() {
+        PauseLayer::customSetup();
+        if (PlayLayer::get() && Mod::get()->getSettingValue<bool>("on-pause")) {
+            pressBind();
+            g_pausePressed = true;
+        }
+    }
+
+    void onResume(CCObject* sender) {
+        PauseLayer::onResume(sender);
+        if (g_pausePressed && Mod::get()->getSettingValue<bool>("on-resume")) {
+            pressBind();
+        }
+        g_pausePressed = false;
     }
 };
