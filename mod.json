@@ -1,24 +1,28 @@
 {
   "geode": "5.11.2",
   "gd": { "win": "2.2081" },
-  "id": "ega.percent-click",
-  "name": "Percent Click",
+  "id": "ega.auto-mute",
+  "name": "Auto Mute",
   "version": "v1.0.0",
   "developer": "ega",
-  "description": "Clicks at chosen level percentages",
+  "description": "Presses a Discord mute/deafen keybind at a chosen level percent",
   "settings": {
-    "percents": {
-      "type": "string",
-      "name": "Percents",
-      "description": "Comma-separated, e.g. 25,50.5,75",
-      "default": "25,50,75"
+    "percent": {
+      "type": "float",
+      "name": "Percent",
+      "description": "Level percent at which the key is pressed",
+      "default": 50.0,
+      "min": 0.0,
+      "max": 100.0
     },
-    "hold-frames": {
-      "type": "int",
-      "name": "Hold frames",
-      "default": 3,
-      "min": 1,
-      "max": 60
-    }
+    "key": {
+      "type": "string",
+      "name": "Key",
+      "description": "Key to press: a letter, a digit or F1-F24 (must match your Discord keybind)",
+      "default": "F8"
+    },
+    "ctrl": { "type": "bool", "name": "Ctrl", "default": false },
+    "shift": { "type": "bool", "name": "Shift", "default": false },
+    "alt": { "type": "bool", "name": "Alt", "default": false }
   }
 }
