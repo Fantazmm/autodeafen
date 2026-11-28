@@ -1,6 +1,6 @@
 {
-  "geode": "4.0.0",
-  "gd": { "win": "2.2074" },
+  "geode": "5.0.0",
+  "gd": { "win": "2.2081" },
   "id": "ega.percent-click",
   "name": "Percent Click",
   "version": "v1.0.0",
