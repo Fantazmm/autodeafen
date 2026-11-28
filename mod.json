@@ -3,7 +3,7 @@
   "gd": { "win": "2.2081" },
   "id": "ega.auto-mute",
   "name": "Auto Mute",
-  "version": "v1.1.0",
+  "version": "v1.3.0",
   "developer": "ega",
   "description": "Presses a Discord mute/deafen keybind at chosen level percents and on pause",
   "settings": {
@@ -26,23 +26,20 @@
     "on-pause": {
       "type": "bool",
       "name": "On pause",
-      "description": "Press the key when the pause menu opens",
+      "description": "Unmute on pause if the mod muted you",
       "default": true
     },
     "on-resume": {
       "type": "bool",
       "name": "On resume",
-      "description": "Press the key again when the pause menu closes",
+      "description": "Mute again when the pause menu closes",
       "default": true
     },
-    "key": {
-      "type": "string",
-      "name": "Key",
-      "description": "Key to press: a letter, a digit or F1-F24 (must match your Discord keybind)",
+    "keybind": {
+      "type": "keybind",
+      "name": "Discord keybind",
+      "description": "Click and press the key or combo. Must match your Discord keybind",
       "default": "F8"
-    },
-    "ctrl": { "type": "bool", "name": "Ctrl", "default": false },
-    "shift": { "type": "bool", "name": "Shift", "default": false },
-    "alt": { "type": "bool", "name": "Alt", "default": false }
+    }
   }
 }
