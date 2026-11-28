@@ -3,17 +3,37 @@
   "gd": { "win": "2.2081" },
   "id": "ega.auto-mute",
   "name": "Auto Mute",
-  "version": "v1.0.0",
+  "version": "v1.1.0",
   "developer": "ega",
-  "description": "Presses a Discord mute/deafen keybind at a chosen level percent",
+  "description": "Presses a Discord mute/deafen keybind at chosen level percents and on pause",
   "settings": {
     "percent": {
       "type": "float",
       "name": "Percent",
-      "description": "Level percent at which the key is pressed",
+      "description": "Level percent at which the key is pressed (0 = off)",
       "default": 50.0,
       "min": 0.0,
       "max": 100.0
+    },
+    "percent2": {
+      "type": "float",
+      "name": "Percent 2",
+      "description": "Second percent at which the key is pressed again (0 = off)",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 100.0
+    },
+    "on-pause": {
+      "type": "bool",
+      "name": "On pause",
+      "description": "Press the key when the pause menu opens",
+      "default": true
+    },
+    "on-resume": {
+      "type": "bool",
+      "name": "On resume",
+      "description": "Press the key again when the pause menu closes",
+      "default": true
     },
     "key": {
       "type": "string",
