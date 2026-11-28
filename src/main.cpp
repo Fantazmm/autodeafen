@@ -1,8 +1,11 @@
 #include <Geode/Geode.hpp>
+#include <Geode/loader/SettingV3.hpp>
+#include <Geode/utils/Keyboard.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <algorithm>
 #include <cctype>
+#include <string>
 #include <vector>
 
 #ifdef GEODE_IS_WINDOWS
@@ -13,52 +16,97 @@ using namespace geode::prelude;
 
 namespace {
 #ifdef GEODE_IS_WINDOWS
-    WORD parseKey(std::string s) {
-        s.erase(std::remove_if(s.begin(), s.end(),
-            [](unsigned char c) { return std::isspace(c); }), s.end());
-        std::transform(s.begin(), s.end(), s.begin(),
-            [](unsigned char c) { return std::toupper(c); });
-
-        if (s.size() == 1) {
-            char c = s[0];
-            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
-                return static_cast<WORD>(c);
-            }
+    bool isExtendedVk(WORD vk) {
+        switch (vk) {
+            case VK_PRIOR: case VK_NEXT: case VK_END: case VK_HOME:
+            case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
+            case VK_INSERT: case VK_DELETE:
+            case VK_LWIN: case VK_RWIN:
+            case VK_DIVIDE: case VK_NUMLOCK:
+            case VK_RCONTROL: case VK_RMENU:
+                return true;
+            default:
+                return false;
         }
-        if (s.size() >= 2 && s[0] == 'F') {
-            try {
-                int n = std::stoi(s.substr(1));
-                if (n >= 1 && n <= 24) return static_cast<WORD>(VK_F1 + (n - 1));
-            } catch (...) {}
-        }
-        return 0;
     }
 
-    void sendKey(WORD vk, bool down) {
+    void sendKey(WORD code, bool down) {
         INPUT in{};
-        in.type = INPUT_KEYBOARD;
-        in.ki.wVk = vk;
-        in.ki.wScan = static_cast<WORD>(MapVirtualKey(vk, MAPVK_VK_TO_VSC));
-        in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+        if (code == VK_MBUTTON || code == VK_XBUTTON1 || code == VK_XBUTTON2) {
+            in.type = INPUT_MOUSE;
+            if (code == VK_MBUTTON) {
+                in.mi.dwFlags = down ? MOUSEEVENTF_MIDDLEDOWN : MOUSEEVENTF_MIDDLEUP;
+            } else {
+                in.mi.dwFlags = down ? MOUSEEVENTF_XDOWN : MOUSEEVENTF_XUP;
+                in.mi.mouseData = (code == VK_XBUTTON1) ? XBUTTON1 : XBUTTON2;
+            }
+        } else {
+            DWORD flags = down ? 0 : KEYEVENTF_KEYUP;
+            if (isExtendedVk(code)) flags |= KEYEVENTF_EXTENDEDKEY;
+            in.type = INPUT_KEYBOARD;
+            in.ki.wVk = code;
+            in.ki.wScan = static_cast<WORD>(MapVirtualKey(code, MAPVK_VK_TO_VSC));
+            in.ki.dwFlags = flags;
+        }
         SendInput(1, &in, sizeof(INPUT));
     }
 
+    std::string cleanLower(std::string s) {
+        s.erase(std::remove_if(s.begin(), s.end(),
+            [](unsigned char c) { return std::isspace(c); }), s.end());
+        std::transform(s.begin(), s.end(), s.begin(),
+            [](unsigned char c) { return std::tolower(c); });
+        return s;
+    }
+
+    // turns a Geode keybind into a list of Windows virtual keys:
+    // modifiers first, the main key last
+    bool buildCombo(Keybind const& kb, std::vector<WORD>& keys) {
+        int code = static_cast<int>(kb.key);
+        if (code <= 0 || code > 255) return false;
+
+        // modifiers are read from the text form, e.g. "Ctrl+Shift+G"
+        auto text = kb.toString();
+        std::vector<std::string> tokens;
+        size_t start = 0;
+        while (start <= text.size()) {
+            size_t plus = text.find('+', start);
+            if (plus == std::string::npos) plus = text.size();
+            tokens.push_back(cleanLower(text.substr(start, plus - start)));
+            start = plus + 1;
+        }
+
+        // every token except the last one is a modifier
+        for (size_t i = 0; i + 1 < tokens.size(); i++) {
+            auto const& t = tokens[i];
+            WORD vk = 0;
+            if (t == "ctrl" || t == "control") vk = VK_CONTROL;
+            else if (t == "shift") vk = VK_SHIFT;
+            else if (t == "alt" || t == "opt" || t == "option") vk = VK_MENU;
+            else if (t == "super" || t == "cmd" || t == "command"
+                  || t == "win" || t == "windows") vk = VK_LWIN;
+            if (vk != 0) keys.push_back(vk);
+        }
+
+        keys.push_back(static_cast<WORD>(code));
+        return true;
+    }
+
     void pressCombo() {
-        auto key = parseKey(Mod::get()->getSettingValue<std::string>("key"));
-        if (key == 0) {
-            log::warn("Auto Mute: unknown key in settings");
+        auto binds = Mod::get()->getSettingValue<std::vector<Keybind>>("keybind");
+        if (binds.empty()) {
+            log::warn("Auto Mute: no keybind is set");
             return;
         }
 
-        std::vector<WORD> mods;
-        if (Mod::get()->getSettingValue<bool>("ctrl"))  mods.push_back(VK_CONTROL);
-        if (Mod::get()->getSettingValue<bool>("shift")) mods.push_back(VK_SHIFT);
-        if (Mod::get()->getSettingValue<bool>("alt"))   mods.push_back(VK_MENU);
+        std::vector<WORD> keys;
+        if (!buildCombo(binds.front(), keys)) {
+            log::warn("Auto Mute: this keybind is not supported");
+            return;
+        }
 
-        for (auto m : mods) sendKey(m, true);
-        sendKey(key, true);
-        sendKey(key, false);
-        for (auto it = mods.rbegin(); it != mods.rend(); ++it) sendKey(*it, false);
+        for (auto k : keys) sendKey(k, true);
+        for (auto it = keys.rbegin(); it != keys.rend(); ++it) sendKey(*it, false);
     }
 #else
     void pressCombo() {}
