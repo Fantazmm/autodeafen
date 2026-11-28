@@ -1,0 +1,24 @@
+{
+  "geode": "4.0.0",
+  "gd": { "win": "2.2074" },
+  "id": "yourname.percent-click",
+  "name": "Percent Click",
+  "version": "v1.0.0",
+  "developer": "yourname",
+  "description": "Clicks at chosen level percentages",
+  "settings": {
+    "percents": {
+      "type": "string",
+      "name": "Percents",
+      "description": "Comma-separated, e.g. 25,50.5,75",
+      "default": "25,50,75"
+    },
+    "hold-frames": {
+      "type": "int",
+      "name": "Hold frames",
+      "default": 3,
+      "min": 1,
+      "max": 60
+    }
+  }
+}
