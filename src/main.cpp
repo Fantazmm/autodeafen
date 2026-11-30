@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <Geode/ui/GeodeUI.hpp>
 #include <Geode/loader/SettingV3.hpp>
 #include <Geode/utils/Keyboard.hpp>
 #include <Geode/modify/PlayLayer.hpp>
@@ -182,13 +183,34 @@ class $modify(AutoMutePL, PlayLayer) {
 };
 
 class $modify(AutoMutePause, PauseLayer) {
+    void onAutoMuteSettings(CCObject*) {
+        openSettingsPopup(Mod::get(), false);
+    }
+
+    void addSettingsButton() {
+        auto sprite = ButtonSprite::create("Auto Mute");
+        sprite->setScale(0.6f);
+        auto button = CCMenuItemSpriteExtra::create(
+            sprite, this, menu_selector(AutoMutePause::onAutoMuteSettings));
+
+        auto menu = CCMenu::create();
+        menu->addChild(button);
+
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
+        menu->setPosition({winSize.width - 55.f, 22.f});
+        menu->setTouchPriority(this->getTouchPriority() - 1);
+        this->addChild(menu, 100);
+    }
+
     void customSetup() {
         PauseLayer::customSetup();
 
+        if (!PlayLayer::get()) return;
+
+        this->addSettingsButton();
+
         // unmute on pause only if the mod is the one that muted us
-        if (PlayLayer::get()
-            && Mod::get()->getSettingValue<bool>("on-pause")
-            && isMutedByMod()) {
+        if (Mod::get()->getSettingValue<bool>("on-pause") && isMutedByMod()) {
             pressBind();
             g_pausePressed = true;
         }
